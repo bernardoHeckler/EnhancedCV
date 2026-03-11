@@ -2,21 +2,13 @@
 
 /**
  * frontend/src/app/auth/reset-password/page.tsx
- *
- * Com PKCE flow:
- * - Sessão já foi estabelecida pelo /auth/callback antes de chegar aqui
- * - Verifica se há sessão ativa via getSession()
- * - Se ?expired=true na URL → mostra tela de link expirado
  */
 
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import type { Session } from '@supabase/supabase-js'
-import {
-  FileText, Eye, EyeOff, Loader2,
-  CheckCircle2, AlertCircle, ArrowLeft,
-} from 'lucide-react'
+import { FileText, Eye, EyeOff, Loader2, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react'
 
 function getStrength(pwd: string): { score: number; label: string; color: string } {
   if (!pwd) return { score: 0, label: '', color: '' }
@@ -61,8 +53,6 @@ function ResetContent() {
 
   useEffect(() => {
     if (isExpired) return
-
-    // Com PKCE, a sessão já foi estabelecida pelo route.ts antes de chegar aqui
     supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
       setPageState(data.session ? 'ready' : 'expired')
     })
@@ -70,31 +60,26 @@ function ResetContent() {
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    if (!password)             { setError('Informe a nova senha.'); return }
-    if (password !== confirm)  { setError('As senhas não coincidem.'); return }
-    const { score } = getStrength(password)
-    if (score < 3) {
+    if (!password)            { setError('Informe a nova senha.'); return }
+    if (password !== confirm) { setError('As senhas não coincidem.'); return }
+    if (getStrength(password).score < 3) {
       setError('Senha fraca. Use 8+ caracteres, uma maiúscula e um número.')
       return
     }
-
     setSaving(true); setError('')
-
-    const { error } = await supabase.auth.updateUser({ password })
+    const { error: updateError } = await supabase.auth.updateUser({ password })
     setSaving(false)
-
-    if (error) {
-      if (error.message.includes('same password')) {
+    if (updateError) {
+      if (updateError.message.includes('same password')) {
         setError('A nova senha não pode ser igual à anterior.')
-      } else if (error.message.includes('Auth session missing')) {
+      } else if (updateError.message.includes('Auth session missing')) {
         setError('Sessão expirada. Solicite um novo link.')
         setPageState('expired')
       } else {
-        setError(error.message)
+        setError(updateError.message)
       }
       return
     }
-
     setPageState('success')
     await supabase.auth.signOut()
     setTimeout(() => router.replace('/auth'), 2500)
@@ -129,14 +114,10 @@ function ResetContent() {
                   <AlertCircle className="w-6 h-6 text-red-500" />
                 </div>
                 <h2 className="text-lg font-bold text-gray-900">Link expirado</h2>
-                <p className="text-gray-500 text-sm">
-                  O link expirou ou já foi usado. Solicite um novo — é imediato.
-                </p>
+                <p className="text-gray-500 text-sm">O link expirou ou já foi usado. Solicite um novo.</p>
               </div>
               <button onClick={() => router.replace('/auth')}
-                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl
-                  border border-gray-300 text-sm font-medium text-gray-700
-                  hover:bg-gray-50 transition-all">
+                className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl border border-gray-300 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-all">
                 <ArrowLeft className="w-4 h-4" /> Solicitar novo link
               </button>
             </div>
@@ -158,28 +139,19 @@ function ResetContent() {
                 <h2 className="text-xl font-bold text-gray-900">Nova senha</h2>
                 <p className="text-gray-500 text-sm mt-1">Escolha uma senha forte.</p>
               </div>
-
               {error && (
-                <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200
-                  rounded-xl text-sm text-red-700">
-                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{error}</span>
+                <div className="flex items-start gap-2 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" /><span>{error}</span>
                 </div>
               )}
-
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1.5">
-                    Nova senha
-                  </label>
+                  <label className="block text-xs font-semibold text-gray-600 mb-1.5">Nova senha</label>
                   <div className="relative">
                     <input type={showPass ? 'text' : 'password'} required autoFocus
-                      placeholder="Mínimo 8 caracteres"
-                      value={password} onChange={e => setPassword(e.target.value)}
-                      className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-gray-300
-                        text-sm bg-white text-gray-900 placeholder:text-gray-400
-                        focus:outline-none focus:ring-2 focus:ring-blue-500/30
-                        focus:border-blue-500 transition-all" />
+                      placeholder="Mínimo 8 caracteres" value={password}
+                      onChange={e => setPassword(e.target.value)}
+                      className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-gray-300 text-sm bg-white text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all" />
                     <button type="button" onClick={() => setShowPass(p => !p)}
                       className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600">
                       {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -193,38 +165,22 @@ function ResetContent() {
                             style={{ backgroundColor: i <= strength.score ? strength.color : '#e5e7eb' }} />
                         ))}
                       </div>
-                      <p className="text-xs font-medium" style={{ color: strength.color }}>
-                        {strength.label}
-                      </p>
+                      <p className="text-xs font-medium" style={{ color: strength.color }}>{strength.label}</p>
                     </div>
                   )}
                 </div>
-
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1.5">
-                    Confirmar senha
-                  </label>
-                  <input type="password" required placeholder="Repita a senha"
-                    value={confirm} onChange={e => setConfirm(e.target.value)}
-                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm bg-white
-                      text-gray-900 placeholder:text-gray-400 focus:outline-none
-                      focus:ring-2 transition-all
-                      ${confirm && password !== confirm
-                        ? 'border-red-400 focus:ring-red-300/30'
-                        : 'border-gray-300 focus:ring-blue-500/30 focus:border-blue-500'}`} />
+                  <label className="block text-xs font-semibold text-gray-600 mb-1.5">Confirmar senha</label>
+                  <input type="password" required placeholder="Repita a senha" value={confirm}
+                    onChange={e => setConfirm(e.target.value)}
+                    className={`w-full px-3.5 py-2.5 rounded-xl border text-sm bg-white text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 transition-all ${confirm && password !== confirm ? 'border-red-400 focus:ring-red-300/30' : 'border-gray-300 focus:ring-blue-500/30 focus:border-blue-500'}`} />
                   {confirm && password !== confirm && (
                     <p className="text-xs text-red-500 mt-1">As senhas não coincidem.</p>
                   )}
                 </div>
-
                 <button type="submit" disabled={saving || !password || !confirm}
-                  className="w-full flex items-center justify-center gap-2 py-2.5
-                    rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm
-                    font-semibold transition-all shadow-sm shadow-blue-200
-                    disabled:opacity-60 disabled:cursor-not-allowed">
-                  {saving
-                    ? <><Loader2 className="w-4 h-4 animate-spin" /> Salvando...</>
-                    : 'Redefinir senha'}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold transition-all shadow-sm disabled:opacity-60 disabled:cursor-not-allowed">
+                  {saving ? <><Loader2 className="w-4 h-4 animate-spin" /> Salvando...</> : 'Redefinir senha'}
                 </button>
               </form>
             </>
@@ -234,8 +190,7 @@ function ResetContent() {
         {pageState !== 'success' && (
           <p className="text-center text-xs text-gray-400">
             Lembrou a senha?{' '}
-            <button onClick={() => router.push('/auth')}
-              className="text-blue-600 font-medium hover:underline">
+            <button onClick={() => router.push('/auth')} className="text-blue-600 font-medium hover:underline">
               Voltar ao login
             </button>
           </p>

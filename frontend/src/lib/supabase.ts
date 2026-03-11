@@ -1,14 +1,13 @@
 /**
  * frontend/src/lib/supabase.ts
  *
- * Versão corrigida — remove as options inválidas que causaram o erro de build.
- * createClientComponentClient do @supabase/auth-helpers-nextjs não aceita
- * options.auth.flowType — essa API é do createClient do supabase-js diretamente.
- *
- * O PKCE já é habilitado automaticamente pelo auth-helpers-nextjs >= 0.2.0.
- * Nenhuma configuração extra necessária.
+ * Cliente Supabase para uso em Client Components.
+ * Migrado de @supabase/auth-helpers-nextjs para @supabase/ssr.
  */
 
-import { createClientComponentClient } from '@supabase/auth-helpers-nextjs'
+import { createBrowserClient } from '@supabase/ssr'
 
-export const supabase = createClientComponentClient()
+export const supabase = createBrowserClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+)
