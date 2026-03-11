@@ -1,13 +1,14 @@
 /**
  * frontend/src/app/auth/reset-callback/route.ts
  *
- * Rota exclusiva para o fluxo de recuperação de senha.
- * Separada do /auth/callback principal para evitar conflito
- * de query strings no whitelist do Supabase.
+ * Rota exclusiva para recuperação de senha.
  *
- * SUPABASE REDIRECT URL A ADICIONAR:
- *   https://enhanced-cv-iota.vercel.app/auth/reset-callback
+ * FIXES:
+ *   1. force-dynamic: impede Next.js de pré-renderizar/cachear o handler
+ *   2. Verifica sessão existente ANTES do exchange para evitar rate limit
  */
+
+export const dynamic = 'force-dynamic'
 
 import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
 import { cookies } from 'next/headers'
@@ -15,12 +16,11 @@ import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 
 export async function GET(request: NextRequest) {
-  const requestUrl = new URL(request.url)
-  const code  = requestUrl.searchParams.get('code')
-  const error = requestUrl.searchParams.get('error')
-  const origin = requestUrl.origin
+  const url    = new URL(request.url)
+  const code   = url.searchParams.get('code')
+  const error  = url.searchParams.get('error')
+  const origin = url.origin
 
-  // Supabase mandou erro (token expirado, link já usado, etc.)
   if (error) {
     return NextResponse.redirect(`${origin}/auth/reset-password?expired=true`)
   }
@@ -31,17 +31,29 @@ export async function GET(request: NextRequest) {
 
   const supabase = createRouteHandlerClient({ cookies })
 
-  try {
-    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
-    if (exchangeError) {
-      console.error('[reset-callback] exchangeCodeForSession error:', exchangeError.message)
+  // Verifica sessão existente antes do exchange
+  const { data: { session: existingSession } } = await supabase.auth.getSession()
+
+  if (!existingSession) {
+    try {
+      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
+
+      if (exchangeError) {
+        console.error('[reset-callback] exchange error:', exchangeError.message)
+
+        // Tenta recuperar sessão de invocação anterior
+        const { data: { session: fallback } } = await supabase.auth.getSession()
+        if (fallback) {
+          return NextResponse.redirect(`${origin}/auth/reset-password`)
+        }
+
+        return NextResponse.redirect(`${origin}/auth/reset-password?expired=true`)
+      }
+    } catch (err) {
+      console.error('[reset-callback] unexpected:', err)
       return NextResponse.redirect(`${origin}/auth/reset-password?expired=true`)
     }
-  } catch (err) {
-    console.error('[reset-callback] unexpected error:', err)
-    return NextResponse.redirect(`${origin}/auth/reset-password?expired=true`)
   }
 
-  // Sessão estabelecida com sucesso → vai para a página de nova senha
   return NextResponse.redirect(`${origin}/auth/reset-password`)
 }
