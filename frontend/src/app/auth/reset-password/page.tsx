@@ -12,6 +12,7 @@
 import { useState, useEffect, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
+import type { Session } from '@supabase/supabase-js'
 import {
   FileText, Eye, EyeOff, Loader2,
   CheckCircle2, AlertCircle, ArrowLeft,
@@ -62,8 +63,8 @@ function ResetContent() {
     if (isExpired) return
 
     // Com PKCE, a sessão já foi estabelecida pelo route.ts antes de chegar aqui
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setPageState(session ? 'ready' : 'expired')
+    supabase.auth.getSession().then(({ data }: { data: { session: Session | null } }) => {
+      setPageState(data.session ? 'ready' : 'expired')
     })
   }, [isExpired])
 
