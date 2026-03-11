@@ -8,7 +8,6 @@ import {
   CheckCircle2, Mail, ArrowLeft, Sparkles, Shield, Zap
 } from 'lucide-react'
 
-// ── Ícone Google ─────────────────────────────────────────────────────────────
 function GoogleIcon({ size = 20 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
@@ -20,7 +19,6 @@ function GoogleIcon({ size = 20 }: { size?: number }) {
   )
 }
 
-// ── Strength checker ──────────────────────────────────────────────────────────
 function getPasswordStrength(pwd: string): { score: number; label: string; color: string } {
   if (!pwd) return { score: 0, label: '', color: '' }
   let score = 0
@@ -29,7 +27,6 @@ function getPasswordStrength(pwd: string): { score: number; label: string; color
   if (/[A-Z]/.test(pwd)) score++
   if (/[0-9]/.test(pwd)) score++
   if (/[^A-Za-z0-9]/.test(pwd)) score++
-
   if (score <= 1) return { score: 1, label: 'Muito fraca', color: '#ef4444' }
   if (score === 2) return { score: 2, label: 'Fraca', color: '#f97316' }
   if (score === 3) return { score: 3, label: 'Média', color: '#eab308' }
@@ -53,10 +50,8 @@ function PasswordStrengthBar({ password }: { password: string }) {
   )
 }
 
-// ── Tipos ─────────────────────────────────────────────────────────────────────
 type Mode = 'login' | 'signup' | 'forgot'
 
-// ── Componente principal ──────────────────────────────────────────────────────
 export default function AuthPage() {
   const router = useRouter()
   const [mode, setMode] = useState<Mode>('login')
@@ -72,7 +67,6 @@ export default function AuthPage() {
 
   function reset() { setError(''); setSuccess(''); setPassword('') }
 
-  // ── OAuth ─────────────────────────────────────────────────────────────────
   async function handleOAuth(provider: 'github' | 'google') {
     setLoading(provider); setError('')
     const { error } = await supabase.auth.signInWithOAuth({
@@ -82,16 +76,15 @@ export default function AuthPage() {
     if (error) { setError(error.message); setLoading(null) }
   }
 
-  // ── Email/senha ───────────────────────────────────────────────────────────
   async function handleEmailAuth(e: React.FormEvent) {
     e.preventDefault()
     if (!email.trim()) { setError('Informe seu e-mail.'); return }
 
     if (mode === 'forgot') {
       setLoading('email'); setError('')
+      // ── FIX: aponta para /auth/reset-callback, não /auth/callback ──
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${window.location.origin}/auth/callback?type=recovery`,
-
+        redirectTo: `${window.location.origin}/auth/reset-callback`,
       })
       setLoading(null)
       if (error) setError(error.message)
@@ -117,12 +110,12 @@ export default function AuthPage() {
         options: { emailRedirectTo: `${window.location.origin}/auth/callback` },
       })
       setLoading(null)
-      if (error) { setError(translateError(error.message)) }
+      if (error) setError(translateError(error.message))
       else setSuccess('Conta criada! Verifique seu e-mail para confirmar o cadastro antes de entrar.')
     } else {
       const { error } = await supabase.auth.signInWithPassword({ email, password })
       setLoading(null)
-      if (error) { setError(translateError(error.message)) }
+      if (error) setError(translateError(error.message))
       else router.replace('/dashboard')
     }
   }
@@ -138,8 +131,8 @@ export default function AuthPage() {
 
   const features = [
     { icon: Sparkles, text: 'CV gerado por IA em segundos' },
-    { icon: Shield, text: 'Score de compatibilidade com a vaga' },
-    { icon: Zap, text: 'Otimizado para Gupy, LinkedIn e mais' },
+    { icon: Shield,   text: 'Score de compatibilidade com a vaga' },
+    { icon: Zap,      text: 'Otimizado para Gupy, LinkedIn e mais' },
   ]
 
   if (!mounted) return null
@@ -147,11 +140,9 @@ export default function AuthPage() {
   return (
     <div className="min-h-screen flex bg-white">
 
-      {/* ── Painel esquerdo — hero ──────────────────────────────────────── */}
+      {/* ── Painel esquerdo — hero ── */}
       <div className="hidden lg:flex flex-col w-[480px] shrink-0 relative overflow-hidden"
         style={{ background: 'linear-gradient(145deg, #0f172a 0%, #1e3a5f 50%, #1d4ed8 100%)' }}>
-
-        {/* Efeito de fundo */}
         <div className="absolute inset-0 opacity-10"
           style={{ backgroundImage: 'radial-gradient(circle at 2px 2px, white 1px, transparent 0)', backgroundSize: '32px 32px' }} />
         <div className="absolute top-0 right-0 w-80 h-80 rounded-full opacity-10 blur-3xl"
@@ -160,7 +151,6 @@ export default function AuthPage() {
           style={{ background: 'radial-gradient(circle, #818cf8, transparent)' }} />
 
         <div className="relative z-10 flex flex-col h-full p-10">
-          {/* Logo */}
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur flex items-center justify-center border border-white/20">
               <FileText className="w-5 h-5 text-white" />
@@ -168,7 +158,6 @@ export default function AuthPage() {
             <span className="text-white font-bold text-xl tracking-tight">EnhancedCV</span>
           </div>
 
-          {/* Centro */}
           <div className="flex-1 flex flex-col justify-center gap-8">
             <div className="space-y-3">
               <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/20 border border-blue-400/30">
@@ -176,14 +165,12 @@ export default function AuthPage() {
                 <span className="text-blue-300 text-xs font-medium">IA para sua carreira</span>
               </div>
               <h1 className="text-4xl font-bold text-white leading-tight">
-                Currículo certo<br />
-                para cada vaga
+                Currículo certo<br />para cada vaga
               </h1>
               <p className="text-slate-400 text-base leading-relaxed">
                 A IA analisa a descrição da vaga e gera um CV personalizado, otimizado para passar pelos filtros ATS.
               </p>
             </div>
-
             <div className="space-y-3">
               {features.map(({ icon: Icon, text }) => (
                 <div key={text} className="flex items-center gap-3">
@@ -196,13 +183,12 @@ export default function AuthPage() {
             </div>
           </div>
 
-          {/* Rodapé */}
-          <p className="text-slate-600 text-xs text-white">Desenvolvido por Bernardo Heckler</p>
-          <p className="text-slate-600 text-xs text-white">EnhancedCV {new Date().getFullYear()} © Todos os direitos reservados</p>
+          <p className="text-white text-xs">Desenvolvido por Bernardo Heckler</p>
+          <p className="text-white text-xs">EnhancedCV {new Date().getFullYear()} © Todos os direitos reservados</p>
         </div>
       </div>
 
-      {/* ── Painel direito — form ────────────────────────────────────────── */}
+      {/* ── Painel direito — form ── */}
       <div className="flex-1 flex items-center justify-center px-6 py-12 bg-gray-50/50">
         <div className="w-full max-w-sm space-y-6">
 
@@ -223,12 +209,12 @@ export default function AuthPage() {
               </button>
             )}
             <h2 className="flex text-2xl justify-center font-bold text-gray-900">
-              {mode === 'login' && 'Bem-vindo de volta'}
+              {mode === 'login'  && 'Bem-vindo de volta'}
               {mode === 'signup' && 'Criar sua conta'}
               {mode === 'forgot' && 'Redefinir senha'}
             </h2>
             <p className="flex justify-center text-gray-500 text-sm mt-1">
-              {mode === 'login' && 'Entre para continuar sua busca de emprego'}
+              {mode === 'login'  && 'Entre para continuar sua busca de emprego'}
               {mode === 'signup' && 'Comece a otimizar seu currículo hoje'}
               {mode === 'forgot' && 'Informe seu e-mail e enviaremos um link'}
             </p>
@@ -236,7 +222,7 @@ export default function AuthPage() {
 
           {/* Feedback */}
           {error && (
-            <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 animate-in slide-in-from-top-1 duration-200">
+            <div className="flex items-start gap-2.5 p-3.5 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700">
               <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
@@ -248,13 +234,13 @@ export default function AuthPage() {
             </div>
           )}
 
-          {/* OAuth — apenas em login e signup */}
+          {/* OAuth */}
           {mode !== 'forgot' && !success && (
             <>
               <div className="grid grid-cols-2 gap-3">
                 {[
                   { id: 'google' as const, label: 'Google', icon: <GoogleIcon size={18} />, cls: 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50' },
-                  { id: 'github' as const, label: 'GitHub', icon: <Github className="w-4.5 h-4.5" />, cls: 'bg-gray-900 border-gray-900 text-white hover:bg-gray-800' },
+                  { id: 'github' as const, label: 'GitHub', icon: <Github className="w-4 h-4" />, cls: 'bg-gray-900 border-gray-900 text-white hover:bg-gray-800' },
                 ].map(({ id, label, icon, cls }) => (
                   <button key={id} onClick={() => handleOAuth(id)} disabled={loading !== null}
                     className={`flex items-center justify-center gap-2 py-2.5 rounded-xl border text-sm font-medium transition-all ${cls} disabled:opacity-50 disabled:cursor-not-allowed shadow-sm`}>
@@ -263,7 +249,6 @@ export default function AuthPage() {
                   </button>
                 ))}
               </div>
-
               <div className="flex items-center gap-3">
                 <div className="flex-1 h-px bg-gray-200" />
                 <span className="text-xs text-gray-400 font-medium whitespace-nowrap">ou continue com e-mail</span>
@@ -272,14 +257,13 @@ export default function AuthPage() {
             </>
           )}
 
-          {/* Formulário */}
+          {/* Form */}
           {!success && (
             <form onSubmit={handleEmailAuth} className="space-y-3">
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1.5">E-mail</label>
                 <input type="email" required autoComplete="email"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white text-gray-900 placeholder:text-gray-400
-                    focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all"
                   placeholder="seu@email.com"
                   value={email} onChange={e => setEmail(e.target.value)} />
               </div>
@@ -289,8 +273,7 @@ export default function AuthPage() {
                   <div className="flex items-center justify-between mb-1.5">
                     <label className="block text-xs font-semibold text-gray-600">Senha</label>
                     {mode === 'login' && (
-                      <button type="button"
-                        onClick={() => { setMode('forgot'); reset() }}
+                      <button type="button" onClick={() => { setMode('forgot'); reset() }}
                         className="text-xs text-blue-600 hover:text-blue-700 font-medium hover:underline">
                         Esqueci minha senha
                       </button>
@@ -299,8 +282,7 @@ export default function AuthPage() {
                   <div className="relative">
                     <input type={showPass ? 'text' : 'password'} required
                       autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                      className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-gray-300 text-sm bg-white text-gray-900 placeholder:text-gray-400
-                        focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all"
+                      className="w-full px-3.5 py-2.5 pr-10 rounded-xl border border-gray-300 text-sm bg-white text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/30 focus:border-blue-500 transition-all"
                       placeholder={mode === 'signup' ? 'Mínimo 8 caracteres' : '••••••••'}
                       value={password} onChange={e => setPassword(e.target.value)} />
                     <button type="button" onClick={() => setShowPass(p => !p)}
@@ -312,14 +294,13 @@ export default function AuthPage() {
                 </div>
               )}
 
-              {/* Requisitos de senha no signup */}
               {mode === 'signup' && password && (
                 <div className="grid grid-cols-2 gap-1.5">
                   {[
-                    { ok: password.length >= 8, text: '8+ caracteres' },
-                    { ok: /[A-Z]/.test(password), text: 'Maiúscula' },
-                    { ok: /[0-9]/.test(password), text: 'Número' },
-                    { ok: /[^A-Za-z0-9]/.test(password), text: 'Símbolo (!@#...)' },
+                    { ok: password.length >= 8,          text: '8+ caracteres' },
+                    { ok: /[A-Z]/.test(password),         text: 'Maiúscula' },
+                    { ok: /[0-9]/.test(password),         text: 'Número' },
+                    { ok: /[^A-Za-z0-9]/.test(password),  text: 'Símbolo (!@#...)' },
                   ].map(({ ok, text }) => (
                     <div key={text} className={`flex items-center gap-1.5 text-xs transition-colors ${ok ? 'text-green-600' : 'text-gray-400'}`}>
                       <div className={`w-1.5 h-1.5 rounded-full ${ok ? 'bg-green-500' : 'bg-gray-300'}`} />
@@ -344,7 +325,6 @@ export default function AuthPage() {
             </form>
           )}
 
-          {/* Toggle login/signup */}
           {mode !== 'forgot' && (
             <p className="text-center text-sm text-gray-500">
               {mode === 'login' ? 'Não tem conta?' : 'Já tem conta?'}{' '}
@@ -354,10 +334,10 @@ export default function AuthPage() {
               </button>
             </p>
           )}
-          <div className=' md:hidden flex justify-center items-center flex-col gap-1'>
-            {/* Rodapé */}
-            <p className='text-gray-400 text-xs '>Desenvolvido por Bernardo Heckler</p>
-            <p className='text-gray-400 text-xs '>EnhancedCV {new Date().getFullYear()} © Todos os direitos reservados</p>
+
+          <div className="md:hidden flex justify-center items-center flex-col gap-1">
+            <p className="text-gray-400 text-xs">Desenvolvido por Bernardo Heckler</p>
+            <p className="text-gray-400 text-xs">EnhancedCV {new Date().getFullYear()} © Todos os direitos reservados</p>
           </div>
         </div>
       </div>
