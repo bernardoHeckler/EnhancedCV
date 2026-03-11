@@ -4,19 +4,35 @@
  * PKCE flow — Supabase redireciona aqui com ?code=XXX após:
  *   - Login / confirmação de e-mail
  *   - Reset de senha (?type=recovery)
- *
- * FIXES:
- *   1. force-dynamic: impede Next.js de pré-renderizar/cachear o handler
- *   2. Verifica sessão existente ANTES do exchange para evitar rate limit
- *      quando o Next.js invoca o handler duas vezes (StrictMode / HMR)
  */
 
 export const dynamic = 'force-dynamic'
 
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs'
+import { createServerClient, type CookieOptions } from '@supabase/ssr'
 import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
+
+function makeSupabaseClient() {
+  const cookieStore = cookies()
+  return createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get(name: string) {
+          return cookieStore.get(name)?.value
+        },
+        set(name: string, value: string, options: CookieOptions) {
+          try { cookieStore.set({ name, value, ...options }) } catch {}
+        },
+        remove(name: string, options: CookieOptions) {
+          try { cookieStore.set({ name, value: '', ...options }) } catch {}
+        },
+      },
+    }
+  )
+}
 
 export async function GET(request: NextRequest) {
   const url    = new URL(request.url)
@@ -39,34 +55,29 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(`${origin}/auth`)
   }
 
-  const supabase = createRouteHandlerClient({ cookies })
+  const supabase = makeSupabaseClient()
 
-  // 3. Verifica se sessão já existe — evita double-exchange
+  // 3. Verifica sessão existente — evita double-exchange e rate limit
   const { data: { session: existingSession } } = await supabase.auth.getSession()
 
   if (!existingSession) {
-    try {
-      const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
+    const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code)
 
-      if (exchangeError) {
-        console.error('[callback] exchange error:', exchangeError.message)
+    if (exchangeError) {
+      console.error('[callback] exchange error:', exchangeError.message)
 
-        // Tenta recuperar sessão que pode ter sido criada por invocação anterior
-        const { data: { session: fallback } } = await supabase.auth.getSession()
-        if (fallback) {
-          return NextResponse.redirect(
-            `${origin}${await resolveDestination(supabase, fallback.user.id, type)}`
-          )
-        }
-
-        if (type === 'recovery') {
-          return NextResponse.redirect(`${origin}/auth/reset-password?expired=true`)
-        }
-        return NextResponse.redirect(`${origin}/auth?error=invalid_token`)
+      // Tenta recuperar sessão criada por invocação anterior
+      const { data: { session: fallback } } = await supabase.auth.getSession()
+      if (fallback) {
+        return NextResponse.redirect(
+          `${origin}${await resolveDestination(supabase, fallback.user.id, type)}`
+        )
       }
-    } catch (err) {
-      console.error('[callback] unexpected:', err)
-      return NextResponse.redirect(`${origin}/auth`)
+
+      if (type === 'recovery') {
+        return NextResponse.redirect(`${origin}/auth/reset-password?expired=true`)
+      }
+      return NextResponse.redirect(`${origin}/auth?error=invalid_token`)
     }
   }
 
@@ -79,7 +90,7 @@ export async function GET(request: NextRequest) {
 }
 
 async function resolveDestination(
-  supabase: ReturnType<typeof createRouteHandlerClient>,
+  supabase: ReturnType<typeof makeSupabaseClient>,
   userId: string,
   type: string | null
 ): Promise<string> {
