@@ -1,33 +1,16 @@
 /**
  * frontend/src/app/auth/reset-callback/route.ts
  * Rota exclusiva para recuperação de senha.
+ *
+ * Separada de /auth/callback para evitar que o `type === 'recovery'`
+ * precise ser tratado junto com login e confirmação de email.
  */
 
 export const dynamic = 'force-dynamic'
 
-import { createServerClient, type CookieOptions } from '@supabase/ssr'
-import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-
-function makeClient() {
-  const store = cookies()
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        get(name: string) { return store.get(name)?.value },
-        set(name: string, value: string, options: CookieOptions) {
-          try { store.set({ name, value, ...options }) } catch {}
-        },
-        remove(name: string, options: CookieOptions) {
-          try { store.set({ name, value: '', ...options }) } catch {}
-        },
-      },
-    }
-  )
-}
+import { makeSupabaseServerClient } from '../lib/supabaseServerClient'
 
 export async function GET(request: NextRequest) {
   const url    = new URL(request.url)
@@ -35,11 +18,12 @@ export async function GET(request: NextRequest) {
   const error  = url.searchParams.get('error')
   const origin = url.origin
 
+  // Qualquer erro ou ausência de code → link inválido/expirado
   if (error || !code) {
     return NextResponse.redirect(`${origin}/auth/reset-password?expired=true`)
   }
 
-  const supabase = makeClient()
+  const supabase = makeSupabaseServerClient()
 
   const { data: { session: existing } } = await supabase.auth.getSession()
 

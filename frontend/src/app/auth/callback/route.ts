@@ -1,33 +1,16 @@
 /**
  * frontend/src/app/auth/callback/route.ts
  * PKCE flow — login, confirmação de email e reset de senha.
+ *
+ * Usa `makeSupabaseServerClient` de `../lib/supabaseServerClient`
+ * em vez de duplicar a factory aqui.
  */
 
 export const dynamic = 'force-dynamic'
 
-import { createServerClient, type CookieOptions } from '@supabase/ssr'
-import { cookies } from 'next/headers'
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
-
-function makeClient() {
-  const store = cookies()
-  return createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        get(name: string) { return store.get(name)?.value },
-        set(name: string, value: string, options: CookieOptions) {
-          try { store.set({ name, value, ...options }) } catch {}
-        },
-        remove(name: string, options: CookieOptions) {
-          try { store.set({ name, value: '', ...options }) } catch {}
-        },
-      },
-    }
-  )
-}
+import { makeSupabaseServerClient } from '../lib/supabaseServerClient'
 
 export async function GET(request: NextRequest) {
   const url    = new URL(request.url)
@@ -36,6 +19,7 @@ export async function GET(request: NextRequest) {
   const error  = url.searchParams.get('error')
   const origin = url.origin
 
+  // Trata erros vindos do Supabase (ex: link expirado)
   if (error) {
     const errorCode = url.searchParams.get('error_code') ?? ''
     if (errorCode === 'otp_expired' || error === 'access_denied') {
@@ -46,7 +30,7 @@ export async function GET(request: NextRequest) {
 
   if (!code) return NextResponse.redirect(`${origin}/auth`)
 
-  const supabase = makeClient()
+  const supabase = makeSupabaseServerClient()
 
   // Verifica sessão existente antes do exchange — evita rate limit por double-invoke
   const { data: { session: existing } } = await supabase.auth.getSession()
@@ -68,8 +52,9 @@ export async function GET(request: NextRequest) {
   return NextResponse.redirect(`${origin}${await dest(supabase, session.user.id, type)}`)
 }
 
+// Determina o destino pós-autenticação baseado no tipo e estado do perfil
 async function dest(
-  supabase: ReturnType<typeof makeClient>,
+  supabase: ReturnType<typeof makeSupabaseServerClient>,
   userId: string,
   type: string | null
 ): Promise<string> {
