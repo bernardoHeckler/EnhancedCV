@@ -99,7 +99,7 @@ export function useProProfile() {
   }, [])
 
   // ── Helpers de manipulação de listas ─────────────────────────────────
-  function updateList<T>(key: keyof ProfileData, index: number, field: keyof T, value: any) {
+  function updateList(key: keyof ProfileData, index: number, field: any, value: any) {
     setData(prev => {
       const list = [...(prev[key] as any[])]
       list[index] = { ...list[index], [field]: value }
