@@ -170,6 +170,7 @@ export function useKanban() {
     editSaving, handleEditSave,
     // Move modal
     movingApp, setMovingApp,
+    handleDelete,
     handleMoveTo,
     // Drag drop
     handleDrop,
