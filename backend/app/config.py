@@ -1,6 +1,9 @@
 from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
+    abacatepay_api_key:         str = ""
+    abacatepay_webhook_secret:  str = ""
+    ENVIRONMENT:                str = ""
     gemini_api_key: str = ""
     groq_api_key: str = ""
     supabase_url: str = ""
