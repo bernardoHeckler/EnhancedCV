@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Header, UploadFile, File
-from app.models.cv import GenerateCVRequest, GeneratedCVResponse, CVUploadResponse
+from app.models.cv import GenerateCVRequest
 from app.services.pdf_parser import extract_text_from_pdf
 from app.services.ai_service import generate_cv
 from app.services.cache_service import get_cached, set_cache
@@ -16,8 +16,7 @@ def get_user_id(authorization: str) -> str:
         raise HTTPException(status_code=401, detail="Token não fornecido")
     token = authorization.split(" ")[1]
     try:
-        user = supabase.auth.get_user(token)
-        return user.user.id
+        return supabase.auth.get_user(token).user.id
     except Exception:
         raise HTTPException(status_code=401, detail="Token inválido ou expirado")
 
@@ -42,7 +41,6 @@ def snapshot_has_data(snapshot: dict) -> bool:
 
 
 def _quota_error(quota: dict) -> HTTPException:
-    """Retorna 402 com detalhes de upgrade quando quota esgotada."""
     return HTTPException(
         status_code=402,
         detail={
@@ -126,38 +124,47 @@ async def generate_cv_endpoint(
             detail="Preencha o Perfil Profissional ou envie um PDF antes de gerar o CV."
         )
 
-    # ── Cache ─────────────────────────────────────────────────────────────
-    import hashlib, json
-    cache_input = f"{body.job_description}{cv_text}{json.dumps(snapshot or {})}{body.platform or ''}"
-    cache_key   = hashlib.sha256(cache_input.encode()).hexdigest()
+    platform = body.platform or ""
 
-    cached = await get_cached(cache_key)
+    # ── Cache — assinatura correta do cache_service.py ────────────────────
+    cached = get_cached(
+        job_description=body.job_description,
+        cv_text=cv_text,
+        snapshot=snapshot,
+        platform=platform,
+    )
     if cached:
-        return {**cached, "from_cache": True}
+        return {
+            "content_md":    cached["cv_text"],
+            "model_used":    cached.get("model_used"),
+            "used_fallback": False,
+            "from_cache":    True,
+            "quota":         {"used": quota["used"], "limit": quota["limit"]},
+        }
 
     # ── Geração ───────────────────────────────────────────────────────────
     try:
         result = generate_cv(
             profile=profile,
             job_description=body.job_description,
-            platform=body.platform or "",
+            platform=platform,
             cv_text=cv_text,
             snapshot=snapshot,
         )
     except Exception as e:
         raise HTTPException(status_code=502, detail=f"Erro na IA: {str(e)}")
 
-    # ── Salva e incrementa uso ────────────────────────────────────────────
+    # ── Salva no banco ────────────────────────────────────────────────────
     job_saved = supabase.table("job_postings").insert({
         "user_id":     user_id,
         "title":       body.job_title,
         "company":     body.company,
-        "platform":    body.platform,
+        "platform":    platform,
         "description": body.job_description[:2000],
     }).execute()
     job_id = job_saved.data[0]["id"] if job_saved.data else None
 
-    cv_saved = supabase.table("generated_cvs").insert({
+    supabase.table("generated_cvs").insert({
         "user_id":    user_id,
         "job_id":     job_id,
         "content_md": result["cv_text"],
@@ -165,9 +172,18 @@ async def generate_cv_endpoint(
         "from_cache": False,
     }).execute()
 
+    # ── Incrementa uso e salva cache ──────────────────────────────────────
     increment_usage(user_id, "cv_generate")
 
-    await set_cache(cache_key, {"content_md": result["cv_text"], "model_used": result.get("model_used")}, "cv_generation")
+    set_cache(
+        user_id=user_id,
+        job_description=body.job_description,
+        cv_text=cv_text,
+        snapshot=snapshot,
+        platform=platform,
+        content_md=result["cv_text"],
+        model_used=result.get("model_used", ""),
+    )
 
     return {
         "content_md":    result["cv_text"],
